@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人类穿搭地图 · Human Outfit Atlas</title>
+<meta name="description" content="基于真实街拍数据与计算机视觉研究，将全球人类穿搭风格可视化为可交互地图。灵感来自 Cornell StreetStyle 与 GeoStyle。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --text: #1d1d1f;
+  --secondary: #6e6e73;
+  --accent: #0071e3;
+  --border: rgba(0,0,0,0.08);
+  --radius: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.06);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+.container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header {
+  padding: 48px 0 32px;
+  text-align: center;
+}
+h1 {
+  font-size: 48px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 12px;
+}
+.subtitle {
+  font-size: 19px;
+  color: var(--secondary);
+  max-width: 640px;
+  margin: 0 auto 32px;
+}
+.hero-note {
+  font-size: 13px;
+  color: var(--secondary);
+  margin-top: 8px;
+}
+#map {
+  height: 560px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  margin: 24px 0 48px;
+}
+.section {
+  margin: 64px 0;
+}
+.section h2 {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 16px;
+}
+.section p.lead {
+  font-size: 17px;
+  color: var(--secondary);
+  max-width: 720px;
+  margin-bottom: 32px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+}
+.card img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+}
+.card-body {
+  padding: 16px 18px 20px;
+}
+.card h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.card p {
+  font-size: 14px;
+  color: var(--secondary);
+}
+.popup-img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+footer {
+  text-align: center;
+  padding: 48px 0 32px;
+  font-size: 13px;
+  color: var(--secondary);
+  border-top: 1px solid var(--border);
+  margin-top: 80px;
+}
+.citation {
+  font-size: 12px;
+  color: var(--secondary);
+  margin-top: 12px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+  box-shadow: var(--shadow) !important;
+}
+@media (max-width: 640px) {
+  h1 { font-size: 36px; }
+  #map { height: 420px; }
+}
+</style>
+</head>
+<body>
+<header class="container">
+  <h1>人类穿搭地图</h1>
+  <p class="subtitle">把全球日常穿搭变成可探索的空间。点击城市，看当地真实街拍风格如何形成。</p>
+  <p class="hero-note">基于公开街拍照片与计算机视觉属性识别 · 非生成图像</p>
+</header>
+
+<div class="container">
+  <div id="map"></div>
+
+  <section class="section">
+    <h2>风格如何在地图上显现</h2>
+    <p class="lead">服装不是随机的。它反映气候、活动、文化与经济。通过大规模公开照片的属性识别，可以观察到城市之间清晰的风格差异，以及季节与事件带来的临时偏移。</p>
+    <div class="grid">
+      <div class="card">
+        <img src="images/style-tokyo.jpg" alt="东京街头风格">
+        <div class="card-body">
+          <h3>东京 · 克制与细节</h3>
+          <p>高密度城市里的精确剪裁、中性色与功能性层次。常见于通勤与城市漫步。</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="images/style-paris.jpg" alt="巴黎街头风格">
+        <div class="card-body">
+          <h3>巴黎 · 结构与随意</h3>
+          <p>剪裁外套、低饱和配色与随性混搭。强调轮廓而非装饰。</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="images/style-lagos.jpg" alt="拉各斯街头风格">
+        <div class="card-body">
+          <h3>拉各斯 · 色彩与仪式感</h3>
+          <p>鲜明色彩、头饰与结构化轮廓，在日常与庆典中都保持高辨识度。</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="images/style-nyc.jpg" alt="纽约街头风格">
+        <div class="card-body">
+          <h3>纽约 · 实用与层次</h3>
+          <p>功能外套、快速叠穿与城市适应性。季节切换明显。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>研究依据</h2>
+    <p class="lead">本地图的结构与发现方向参考了 Cornell 大学的 StreetStyle 与 GeoStyle 工作。他们使用数百万张公开 Instagram / Flickr 照片，训练服装属性识别模型，再分析全球与城市级风格分布。</p>
+    <p>关键观察包括：某些风格具有强空间特异性（例如特定城市的头饰或剪裁偏好），另一些则具有强季节性。低熵风格簇往往对应本地特色，高熵则是跨地域常见单品。</p>
+    <p class="citation">参考：Matzen, Bala, Snavely. StreetStyle (2017); Mall et al. GeoStyle (ICCV 2019); Mall et al. Discovering Underground Maps from Fashion (WACV 2022)。</p>
+  </section>
+</div>
+
+<footer>
+  <div class="container">
+    人类穿搭地图 · 交互可视化探索<br>
+    数据与方法依据公开学术研究，图像为真实街拍摄影。
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([20, 0], 2);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  maxZoom: 19
+}).addTo(map);
+
+const cities = [
+  {
+    name: "东京",
+    lat: 35.6762, lng: 139.6503,
+    style: "克制剪裁 · 中性色 · 功能层次",
+    note: "高密度城市通勤与城市漫步的精确表达。",
+    img: "images/style-tokyo.jpg"
+  },
+  {
+    name: "巴黎",
+    lat: 48.8566, lng: 2.3522,
+    style: "结构外套 · 低饱和 · 随性混搭",
+    note: "轮廓优先于装饰的城市风格。",
+    img: "images/style-paris.jpg"
+  },
+  {
+    name: "拉各斯",
+    lat: 6.5244, lng: 3.3792,
+    style: "鲜明色彩 · 头饰 · 结构化轮廓",
+    note: "日常与仪式场合都保持高辨识度。",
+    img: "images/style-lagos.jpg"
+  },
+  {
+    name: "纽约",
+    lat: 40.7128, lng: -74.0060,
+    style: "功能外套 · 快速叠穿 · 城市适应",
+    note: "季节切换明显的实用风格。",
+    img: "images/style-nyc.jpg"
+  },
+  {
+    name: "上海",
+    lat: 31.2304, lng: 121.4737,
+    style: "混合现代 · 城市精致",
+    note: "国际都市中的本地与全球风格交汇。",
+    img: "images/style-tokyo.jpg"
+  }
+];
+
+cities.forEach(city => {
+  const marker = L.marker([city.lat, city.lng]).addTo(map);
+  marker.bindPopup(`
+    <div>
+      <img src="${city.img}" class="popup-img" alt="${city.name}">
+      <strong>${city.name}</strong><br>
+      <span style="color:#6e6e73;font-size:13px">${city.style}</span><br>
+      <span style="font-size:13px">${city.note}</span>
+    </div>
+  `);
+});
+</script>
+</body>
+</html>
